@@ -26,13 +26,11 @@ docker build -t operations-api:local "$ROOT_DIR/operations-api"
 echo "[4/6] Applying Kubernetes manifests"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/00-namespace.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/10-kafka.yaml"
-kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/15-nacos.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/16-sentinel-dashboard.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/20-oceanbase.yaml"
 
 echo "[5/6] Waiting middleware readiness"
 kubectl_cmd wait --for=condition=Available deployment/kafka -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/nacos -n data-pipeline --timeout=300s
 kubectl_cmd wait --for=condition=Available deployment/sentinel-dashboard -n data-pipeline --timeout=300s
 kubectl_cmd wait --for=condition=Available deployment/oceanbase -n data-pipeline --timeout=600s
 
