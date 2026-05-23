@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -62,7 +63,11 @@ public class KafkaToOceanBaseBridgeConsumer {
                 break;
             }
             if (pendingCount.get() > 0) {
-                drainAll();
+                try {
+                    drainAll();
+                } catch (Exception exception) {
+                    System.err.println("jdbc-flusher batch failed: " + exception.getMessage());
+                }
             }
         }
     }
@@ -78,11 +83,21 @@ public class KafkaToOceanBaseBridgeConsumer {
             }
             if (batch.isEmpty()) break;
             pendingCount.addAndGet(-batch.size());
-            jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
-                    (ps, item) -> {
-                        ps.setString(1, item);
-                        ps.setString(2, "kafka");
-                    });
+            try {
+                jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
+                        (ps, item) -> {
+                            ps.setString(1, item);
+                            ps.setString(2, "kafka");
+                        });
+            } catch (DataAccessException batchException) {
+                for (String item : batch) {
+                    try {
+                        jdbcTemplate.update(insertSql, item, "kafka");
+                    } catch (DataAccessException singleException) {
+                        System.err.println("drop oversized payload, length=" + item.length());
+                    }
+                }
+            }
         }
     }
 }

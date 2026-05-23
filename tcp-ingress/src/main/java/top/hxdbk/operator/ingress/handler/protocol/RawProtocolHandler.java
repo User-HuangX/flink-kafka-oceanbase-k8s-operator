@@ -4,6 +4,7 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.handler.codec.LineBasedFrameDecoder;
 import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +43,7 @@ public class RawProtocolHandler extends DefaultKafkaProtocolHandler {
      */
     @Override
     public void configure(ChannelPipeline pipeline) {
+        pipeline.addLast(new LineBasedFrameDecoder(1024 * 1024));
         pipeline.addLast(new StringDecoder(StandardCharsets.UTF_8));
         pipeline.addLast(new StringEncoder(StandardCharsets.UTF_8));
         pipeline.addLast(new SimpleChannelInboundHandler<String>() {
