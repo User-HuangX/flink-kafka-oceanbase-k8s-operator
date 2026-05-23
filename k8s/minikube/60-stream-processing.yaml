@@ -26,6 +26,12 @@ spec:
               value: "remote-raw-data"
             - name: STREAM_CONSUMER_GROUP
               value: "stream-processor"
+            - name: STREAM_CONSUMER_CONCURRENCY
+              value: "4"
+            - name: STREAM_JDBC_BATCH_SIZE
+              value: "5000"
+            - name: STREAM_JDBC_FLUSH_INTERVAL_MS
+              value: "5"
             - name: OCEANBASE_URL
               value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true"
             - name: OCEANBASE_USERNAME
