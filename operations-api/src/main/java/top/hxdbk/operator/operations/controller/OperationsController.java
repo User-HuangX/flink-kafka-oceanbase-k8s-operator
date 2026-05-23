@@ -14,9 +14,8 @@ public class OperationsController {
         return new Overview(List.of(
                 "service-registry",
                 "tcp-ingress",
-                "kafka-boundary",
                 "stream-processing",
-                "oceanbase-sink"
+                "operations-api"
         ), Instant.now());
     }
 
