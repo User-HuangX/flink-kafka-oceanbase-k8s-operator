@@ -33,7 +33,9 @@ kubectl_cmd wait --for=condition=Available deployment/kafka -n data-pipeline --t
 kubectl_cmd wait --for=condition=Available deployment/oceanbase -n data-pipeline --timeout=600s
 
 echo "[6/6] Creating Kafka topic with 8 partitions"
-kubectl_cmd exec -n data-pipeline deployment/kafka -- rpk topic create remote-raw-data -p 8 --force
+if ! kubectl_cmd exec -n data-pipeline deployment/kafka -- rpk topic create remote-raw-data -p 8; then
+  echo "Topic remote-raw-data may already exist, continuing deployment"
+fi
 
 echo "[7/6] Initializing DB and deploying apps"
 kubectl_cmd delete job oceanbase-init -n data-pipeline --ignore-not-found
