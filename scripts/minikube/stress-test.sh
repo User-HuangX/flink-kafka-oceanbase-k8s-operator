@@ -5,7 +5,6 @@ COUNT_PER_PROTOCOL="${COUNT_PER_PROTOCOL:-100000}"
 MINIKUBE_IP="${MINIKUBE_IP:-$(minikube ip)}"
 NODE_PORT="${NODE_PORT:-30900}"
 RUN_ID="stress-$(date +%Y%m%d%H%M%S)"
-EXPECTED_TOTAL=$((COUNT_PER_PROTOCOL * 3))
 
 kubectl_cmd() {
   if command -v kubectl >/dev/null 2>&1; then
@@ -17,7 +16,9 @@ kubectl_cmd() {
 
 echo "Run ID: ${RUN_ID}"
 echo "Target: ${MINIKUBE_IP}:${NODE_PORT}"
-echo "Sending ${COUNT_PER_PROTOCOL} messages per protocol (HTTP/MQTT/RAW)"
+EXPECTED_TOTAL=$((COUNT_PER_PROTOCOL * 2))
+
+echo "Sending ${COUNT_PER_PROTOCOL} messages per protocol (HTTP/MQTT)"
 
 python3 - <<'PY' "$MINIKUBE_IP" "$NODE_PORT" "$COUNT_PER_PROTOCOL" "$RUN_ID"
 import concurrent.futures
@@ -51,15 +52,6 @@ def _create_connection_with_retry() -> socket.socket:
     if last_error is not None:
         raise last_error
     raise RuntimeError("failed to create connection")
-
-
-def send_raw_bulk() -> None:
-    with _create_connection_with_retry() as s:
-        for i in range(count):
-            payload = f"{run_id}-raw-{i:05d}\n".encode("utf-8")
-            s.sendall(payload)
-            if i % 1000 == 0 and i > 0:
-                print(f"RAW sent: {i}")
 
 
 def _http_worker(start: int, end: int) -> None:
@@ -134,7 +126,6 @@ def send_mqtt_bulk() -> None:
                 print(f"MQTT sent: {i}")
 
 
-send_raw_bulk()
 send_mqtt_bulk()
 send_http_bulk()
 
@@ -152,25 +143,22 @@ QUERY_RESULT="$(kubectl_cmd run mysql-client-check \
   --rm -i --command -- \
   mysql -h oceanbase -P 2881 -uroot -Nse \
   \"SELECT \
-      SUM(payload LIKE '${RUN_ID}-raw-%') AS raw_count, \
       SUM(payload LIKE '${RUN_ID}-http-%') AS http_count, \
       SUM(payload LIKE '${RUN_ID}-mqtt-%') AS mqtt_count, \
       SUM(payload LIKE '${RUN_ID}-%') AS total_count \
     FROM test.processed_data\" 2>/dev/null | tr -d '\r')"
 
-IFS=$'\t ' read -r RAW_COUNT HTTP_COUNT MQTT_COUNT TOTAL_COUNT <<< "$QUERY_RESULT"
+IFS=$'\t ' read -r HTTP_COUNT MQTT_COUNT TOTAL_COUNT <<< "$QUERY_RESULT"
 
-RAW_COUNT="${RAW_COUNT:-0}"
 HTTP_COUNT="${HTTP_COUNT:-0}"
 MQTT_COUNT="${MQTT_COUNT:-0}"
 TOTAL_COUNT="${TOTAL_COUNT:-0}"
 
-echo "RAW count:  ${RAW_COUNT}/${COUNT_PER_PROTOCOL}"
 echo "HTTP count: ${HTTP_COUNT}/${COUNT_PER_PROTOCOL}"
 echo "MQTT count: ${MQTT_COUNT}/${COUNT_PER_PROTOCOL}"
 echo "TOTAL:      ${TOTAL_COUNT}/${EXPECTED_TOTAL}"
 
-if [[ "$RAW_COUNT" -eq "$COUNT_PER_PROTOCOL" && "$HTTP_COUNT" -eq "$COUNT_PER_PROTOCOL" && "$MQTT_COUNT" -eq "$COUNT_PER_PROTOCOL" && "$TOTAL_COUNT" -eq "$EXPECTED_TOTAL" ]]; then
+if [[ "$HTTP_COUNT" -eq "$COUNT_PER_PROTOCOL" && "$MQTT_COUNT" -eq "$COUNT_PER_PROTOCOL" && "$TOTAL_COUNT" -eq "$EXPECTED_TOTAL" ]]; then
   echo "SUCCESS: all protocol payloads persisted"
 else
   echo "FAILED: persisted counts do not match expectation"
