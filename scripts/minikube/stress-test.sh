@@ -146,7 +146,7 @@ QUERY_RESULT="$(kubectl_cmd run mysql-client-check \
       SUM(payload LIKE '${RUN_ID}-http-%') AS http_count, \
       SUM(payload LIKE '${RUN_ID}-mqtt-%') AS mqtt_count, \
       SUM(payload LIKE '${RUN_ID}-%') AS total_count \
-    FROM test.processed_data\" 2>/dev/null | tr -d '\r')"
+    FROM test.processed_data\" 2>/dev/null | tr -d '\r' | grep -E '^[0-9]+[[:space:]][0-9]+[[:space:]][0-9]+$' | tail -1)"
 
 IFS=$'\t ' read -r HTTP_COUNT MQTT_COUNT TOTAL_COUNT <<< "$QUERY_RESULT"
 
