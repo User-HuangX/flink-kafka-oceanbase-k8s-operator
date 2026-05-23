@@ -27,7 +27,7 @@ spec:
             - name: STREAM_CONSUMER_GROUP
               value: "stream-processor"
             - name: OCEANBASE_URL
-              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test"
+              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true"
             - name: OCEANBASE_USERNAME
               value: "root"
             - name: OCEANBASE_PASSWORD

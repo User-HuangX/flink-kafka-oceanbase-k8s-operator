@@ -30,6 +30,7 @@ metadata:
   name: service-registry
   namespace: data-pipeline
 spec:
+  type: NodePort
   selector:
     app: service-registry
   ports:

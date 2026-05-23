@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-COUNT_PER_PROTOCOL="${COUNT_PER_PROTOCOL:-10000}"
+COUNT_PER_PROTOCOL="${COUNT_PER_PROTOCOL:-100000}"
 MINIKUBE_IP="${MINIKUBE_IP:-$(minikube ip)}"
 NODE_PORT="${NODE_PORT:-30900}"
 RUN_ID="stress-$(date +%Y%m%d%H%M%S)"
@@ -31,7 +31,6 @@ host = sys.argv[1]
 port = int(sys.argv[2])
 count = int(sys.argv[3])
 run_id = sys.argv[4]
-http_workers = 64
 max_retries = 8
 
 
@@ -63,41 +62,44 @@ def send_raw_bulk() -> None:
                 print(f"RAW sent: {i}")
 
 
-def send_http_one(index: int) -> None:
-    body = f"{run_id}-http-{index:05d}".encode("utf-8")
-    request = (
-        b"POST /ingress HTTP/1.1\r\n"
-        + f"Host: {host}:{port}\r\n".encode("ascii")
-        + b"Content-Type: text/plain\r\n"
-        + f"Content-Length: {len(body)}\r\n".encode("ascii")
-        + b"Connection: close\r\n\r\n"
-        + body
-    )
-    last_error = None
-    for attempt in range(max_retries):
-        try:
-            with _create_connection_with_retry() as s:
-                s.sendall(request)
-                s.recv(128)
-            return
-        except OSError as exc:
-            last_error = exc
-            if not _is_retryable(exc):
-                raise
-            time.sleep(min(0.05 * (2 ** attempt), 1.0))
-    if last_error is not None:
-        raise last_error
+def _http_worker(start: int, end: int) -> None:
+    conn = _create_connection_with_retry()
+    with conn:
+        i = start
+        while i < end:
+            body = f"{run_id}-http-{i:05d}".encode("utf-8")
+            request = (
+                b"POST /ingress HTTP/1.1\r\n"
+                + f"Host: {host}:{port}\r\n".encode("ascii")
+                + b"Content-Type: text/plain\r\n"
+                + f"Content-Length: {len(body)}\r\n".encode("ascii")
+                + b"Connection: keep-alive\r\n\r\n"
+                + body
+            )
+            try:
+                conn.sendall(request)
+                conn.recv(128)
+                i += 1
+                if i % 1000 == 0:
+                    print(f"HTTP sent: {i}")
+            except OSError:
+                conn.close()
+                conn = _create_connection_with_retry()
 
 
 def send_http_bulk() -> None:
-    sent = 0
-    with concurrent.futures.ThreadPoolExecutor(max_workers=http_workers) as executor:
-        futures = [executor.submit(send_http_one, i) for i in range(count)]
+    conn_count = 8
+    batch_size = (count + conn_count - 1) // conn_count
+    with concurrent.futures.ThreadPoolExecutor(max_workers=conn_count) as executor:
+        futures = []
+        for c in range(conn_count):
+            batch_start = c * batch_size
+            batch_end = min(batch_start + batch_size, count)
+            if batch_start >= count:
+                break
+            futures.append(executor.submit(_http_worker, batch_start, batch_end))
         for future in concurrent.futures.as_completed(futures):
             future.result()
-            sent += 1
-            if sent % 1000 == 0:
-                print(f"HTTP sent: {sent}")
 
 
 def _mqtt_encode_remaining_length(value: int) -> bytes:

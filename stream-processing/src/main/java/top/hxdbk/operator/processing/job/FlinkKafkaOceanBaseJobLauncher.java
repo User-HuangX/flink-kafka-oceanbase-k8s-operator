@@ -40,6 +40,10 @@ public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
 
     @Override
     public void run(String @NonNull ... args) throws Exception {
+        if (!properties.flinkEnabled()) {
+            log.info("Flink pipeline disabled by config, using Kafka listener bridge mode");
+            return;
+        }
         StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
         environment.setParallelism(properties.parallelism());
         MainProcessingChain.builder()

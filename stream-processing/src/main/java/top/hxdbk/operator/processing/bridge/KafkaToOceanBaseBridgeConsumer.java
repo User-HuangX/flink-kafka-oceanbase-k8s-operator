@@ -3,61 +3,86 @@ package top.hxdbk.operator.processing.bridge;
 import jakarta.annotation.PreDestroy;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import top.hxdbk.operator.processing.config.StreamProcessingProperties;
 
-/**
- * Author: User-HuangX
- * Date: 2026-05-23 00:00
- * Purpose: Bridges Kafka source messages to OceanBase persistence for end-to-end verification.
- */
 @Component
 public class KafkaToOceanBaseBridgeConsumer {
 
     private final JdbcTemplate jdbcTemplate;
     private final StreamProcessingProperties properties;
-    private final List<String> pendingPayloads;
+    private final Queue<String> pendingPayloads;
+    private final AtomicInteger pendingCount;
     private final String insertSql;
+    private final Thread flusherThread;
 
     public KafkaToOceanBaseBridgeConsumer(JdbcTemplate jdbcTemplate, StreamProcessingProperties properties) {
         this.jdbcTemplate = jdbcTemplate;
         this.properties = properties;
-        this.pendingPayloads = new ArrayList<>(Math.max(properties.jdbcBatchSize(), 1));
+        this.pendingPayloads = new ConcurrentLinkedQueue<>();
+        this.pendingCount = new AtomicInteger();
         this.insertSql = "INSERT INTO " + properties.oceanbaseTable()
                 + " (payload, source, received_at, processed_at) VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)";
+        this.flusherThread = new Thread(this::flushLoop, "jdbc-flusher");
+        this.flusherThread.setDaemon(true);
+        this.flusherThread.start();
     }
 
-    @KafkaListener(topics = "${app.processing.source-topic}", groupId = "${app.processing.consumer-group}")
-    public synchronized void consume(String payload) {
-        pendingPayloads.add(payload);
-        if (pendingPayloads.size() >= Math.max(properties.jdbcBatchSize(), 1)) {
-            flushLocked();
-        }
-    }
-
-    @Scheduled(fixedDelayString = "${app.processing.jdbc-flush-interval-ms:1000}")
-    public synchronized void flushByInterval() {
-        flushLocked();
+    @KafkaListener(
+            topics = "${app.processing.source-topic}",
+            groupId = "${app.processing.consumer-group}",
+            concurrency = "${app.processing.consumer-concurrency:1}"
+    )
+    public void consume(String payload) {
+        pendingPayloads.offer(payload);
+        pendingCount.incrementAndGet();
     }
 
     @PreDestroy
-    public synchronized void flushOnShutdown() {
-        flushLocked();
+    public void shutdown() {
+        flusherThread.interrupt();
+        try {
+            flusherThread.join(5000);
+        } catch (InterruptedException ignored) {
+        }
+        drainAll();
     }
 
-    private void flushLocked() {
-        if (pendingPayloads.isEmpty()) {
-            return;
+    private void flushLoop() {
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                Thread.sleep(properties.jdbcFlushIntervalMs());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            if (pendingCount.get() > 0) {
+                drainAll();
+            }
         }
-        List<String> batch = new ArrayList<>(pendingPayloads);
-        pendingPayloads.clear();
-        jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
-                (ps, item) -> {
-                    ps.setString(1, item);
-                    ps.setString(2, "kafka");
-                });
+    }
+
+    private synchronized void drainAll() {
+        int batchSize = Math.max(properties.jdbcBatchSize(), 1);
+        while (true) {
+            List<String> batch = new ArrayList<>(batchSize);
+            for (int i = 0; i < batchSize; i++) {
+                String item = pendingPayloads.poll();
+                if (item == null) break;
+                batch.add(item);
+            }
+            if (batch.isEmpty()) break;
+            pendingCount.addAndGet(-batch.size());
+            jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
+                    (ps, item) -> {
+                        ps.setString(1, item);
+                        ps.setString(2, "kafka");
+                    });
+        }
     }
 }

@@ -26,7 +26,7 @@ spec:
             - name: VISUALIZATION_PORT
               value: "8084"
             - name: OCEANBASE_URL
-              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test"
+              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true"
             - name: OCEANBASE_USERNAME
               value: "root"
             - name: OCEANBASE_PASSWORD

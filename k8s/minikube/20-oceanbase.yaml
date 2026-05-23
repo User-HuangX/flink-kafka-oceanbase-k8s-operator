@@ -26,16 +26,26 @@ spec:
           env:
             - name: MODE
               value: "mini"
+            - name: OB_CLUSTER_NAME
+              value: "obcluster"
+            - name: OB_SYS_PASSWORD
+              value: ""
+            - name: OB_TENANT_NAME
+              value: "test"
+            - name: OB_TENANT_PASSWORD
+              value: ""
           readinessProbe:
             tcpSocket:
               port: mysql
-            initialDelaySeconds: 60
-            periodSeconds: 10
+            initialDelaySeconds: 180
+            periodSeconds: 15
+            failureThreshold: 20
           livenessProbe:
             tcpSocket:
               port: mysql
-            initialDelaySeconds: 90
+            initialDelaySeconds: 300
             periodSeconds: 20
+            failureThreshold: 20
 ---
 apiVersion: v1
 kind: Service
@@ -43,10 +53,12 @@ metadata:
   name: oceanbase
   namespace: data-pipeline
 spec:
+  type: NodePort
   selector:
     app: oceanbase
   ports:
     - name: mysql
       port: 2881
       targetPort: mysql
+      nodePort: 30881
       protocol: TCP

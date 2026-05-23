@@ -16,11 +16,11 @@ spec:
           args:
             - |
               set -e
-              until mysql -h oceanbase -P 2881 -u root -e "select 1"; do
+              until mysql -h oceanbase -P 2881 -uroot -e "select 1"; do
                 echo "waiting oceanbase..."
                 sleep 5
               done
-              mysql -h oceanbase -P 2881 -u root <<'SQL'
+              mysql -h oceanbase -P 2881 -uroot <<'SQL'
               CREATE DATABASE IF NOT EXISTS test;
               USE test;
               CREATE TABLE IF NOT EXISTS processed_data (
