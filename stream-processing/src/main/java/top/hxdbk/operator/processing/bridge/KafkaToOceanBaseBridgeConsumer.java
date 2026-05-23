@@ -40,7 +40,7 @@ public class KafkaToOceanBaseBridgeConsumer {
             concurrency = "${app.processing.consumer-concurrency:1}"
     )
     public void consume(String payload) {
-        pendingPayloads.offer(payload);
+        pendingPayloads.offer(normalizePayload(payload));
         pendingCount.incrementAndGet();
     }
 
@@ -99,5 +99,14 @@ public class KafkaToOceanBaseBridgeConsumer {
                 }
             }
         }
+    }
+
+    private String normalizePayload(String payload) {
+        String normalized = payload == null ? "" : payload;
+        int maxLength = Math.max(properties.payloadMaxLength(), 1);
+        if (normalized.length() <= maxLength) {
+            return normalized;
+        }
+        return normalized.substring(0, maxLength);
     }
 }

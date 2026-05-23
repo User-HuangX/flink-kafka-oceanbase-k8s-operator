@@ -13,6 +13,7 @@ public record StreamProcessingProperties(
         String oceanbaseUsername,
         String oceanbasePassword,
         String oceanbaseTable,
+        int payloadMaxLength,
         int jdbcBatchSize,
         long jdbcFlushIntervalMs
 ) {
