@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: oceanbase-init
+  namespace: data-pipeline
+spec:
+  backoffLimit: 10
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: mysql-client
+          image: mysql:8.4
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              until mysql -h oceanbase -P 2881 -u root -e "select 1"; do
+                echo "waiting oceanbase..."
+                sleep 5
+              done
+              mysql -h oceanbase -P 2881 -u root <<'SQL'
+              CREATE DATABASE IF NOT EXISTS test;
+              USE test;
+              CREATE TABLE IF NOT EXISTS processed_data (
+                id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                payload TEXT,
+                source VARCHAR(64),
+                received_at TIMESTAMP NULL,
+                processed_at TIMESTAMP NULL
+              );
+              SQL

@@ -1,0 +1,36 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processing
+  namespace: data-pipeline
+  labels:
+    app: stream-processing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stream-processing
+  template:
+    metadata:
+      labels:
+        app: stream-processing
+    spec:
+      containers:
+        - name: stream-processing
+          image: stream-processing:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.data-pipeline.svc.cluster.local:9092"
+            - name: STREAM_SOURCE_TOPIC
+              value: "remote-raw-data"
+            - name: STREAM_CONSUMER_GROUP
+              value: "stream-processor"
+            - name: OCEANBASE_URL
+              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test"
+            - name: OCEANBASE_USERNAME
+              value: "root"
+            - name: OCEANBASE_PASSWORD
+              value: ""
+            - name: OCEANBASE_TABLE
+              value: "processed_data"
