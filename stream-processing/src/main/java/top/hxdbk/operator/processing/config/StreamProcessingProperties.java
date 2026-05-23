@@ -4,6 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "app.processing")
 public record StreamProcessingProperties(
+        boolean flinkEnabled,
         String bootstrapServers,
         String sourceTopic,
         String consumerGroup,
@@ -11,6 +12,8 @@ public record StreamProcessingProperties(
         String oceanbaseUrl,
         String oceanbaseUsername,
         String oceanbasePassword,
-        String oceanbaseTable
+        String oceanbaseTable,
+        int jdbcBatchSize,
+        long jdbcFlushIntervalMs
 ) {
 }
