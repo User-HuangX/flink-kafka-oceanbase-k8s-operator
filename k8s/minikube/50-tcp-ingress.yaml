@@ -35,6 +35,18 @@ spec:
               value: "kafka.data-pipeline.svc.cluster.local:9092"
             - name: KAFKA_RAW_TOPIC
               value: "remote-raw-data"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos.data-pipeline.svc.cluster.local:8848"
+            - name: NACOS_NAMESPACE
+              value: "public"
+            - name: NACOS_SERVICE_NAME
+              value: "tcp-ingress"
+            - name: NACOS_PORT
+              value: "8081"
+            - name: NACOS_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
             - name: JAVA_TOOL_OPTIONS
               value: "-Dproject.name=tcp-ingress -Dcsp.sentinel.dashboard.server=sentinel-dashboard.data-pipeline.svc.cluster.local:8858 -Dcsp.sentinel.api.port=18771"
 ---

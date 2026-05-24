@@ -40,5 +40,17 @@ spec:
               value: ""
             - name: OCEANBASE_TABLE
               value: "processed_data"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos.data-pipeline.svc.cluster.local:8848"
+            - name: NACOS_NAMESPACE
+              value: "public"
+            - name: NACOS_SERVICE_NAME
+              value: "stream-processing"
+            - name: NACOS_PORT
+              value: "8082"
+            - name: NACOS_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
             - name: JAVA_TOOL_OPTIONS
               value: "-Dproject.name=stream-processing -Dcsp.sentinel.dashboard.server=sentinel-dashboard.data-pipeline.svc.cluster.local:8858 -Dcsp.sentinel.api.port=18772"
