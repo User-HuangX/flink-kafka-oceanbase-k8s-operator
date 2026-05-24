@@ -12,7 +12,7 @@ kubectl_cmd() {
   fi
 }
 
-echo "Sending payload to tcp-ingress NodePort: ${TEST_PAYLOAD}"
+echo "向 tcp-ingress NodePort 发送测试消息：${TEST_PAYLOAD}"
 python3 - <<'PY' "$MINIKUBE_IP" "$TEST_PAYLOAD"
 import socket
 import sys
@@ -25,10 +25,10 @@ with socket.create_connection((host, 30900), timeout=5) as sock:
     sock.recv(64)
 PY
 
-echo "Waiting stream-processing consume and persist"
+echo "等待 stream-processing 消费并落库"
 sleep 12
 
-echo "Querying OceanBase for inserted payload"
+echo "查询 OceanBase 中的落库结果"
 QUERY_RESULT="$(kubectl_cmd run mysql-client-check \
   --namespace data-pipeline \
   --image=mysql:8.4 \
@@ -38,8 +38,8 @@ QUERY_RESULT="$(kubectl_cmd run mysql-client-check \
   "SELECT COUNT(*) FROM test.processed_data WHERE payload LIKE '${TEST_PAYLOAD}%'" 2>/dev/null | tr -d '\r' | grep -E '^[0-9]+$' | tail -1)"
 
 if [[ "$QUERY_RESULT" =~ ^[1-9][0-9]*$ ]]; then
-  echo "SUCCESS: payload persisted into OceanBase, count=${QUERY_RESULT}"
+  echo "成功：消息已写入 OceanBase，count=${QUERY_RESULT}"
 else
-  echo "FAILED: payload not found in OceanBase"
+  echo "失败：OceanBase 中未找到测试消息"
   exit 1
 fi
