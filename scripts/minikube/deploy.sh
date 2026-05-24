@@ -20,7 +20,6 @@ eval "$(minikube docker-env)"
 echo "[3/6] 构建本地镜像"
 docker build -t tcp-ingress:local "$ROOT_DIR/tcp-ingress"
 docker build -t stream-processing:local "$ROOT_DIR/stream-processing"
-docker build -t operations-api:local "$ROOT_DIR/operations-api"
 
 echo "[4/6] Applying Kubernetes manifests"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/00-namespace.yaml"
@@ -46,10 +45,8 @@ kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/30-init-db-job.yaml"
 kubectl_cmd wait --for=condition=complete job/oceanbase-init -n data-pipeline --timeout=300s
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/50-tcp-ingress.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/60-stream-processing.yaml"
-kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/70-operations-api.yaml"
 
 kubectl_cmd wait --for=condition=Available deployment/tcp-ingress -n data-pipeline --timeout=300s
 kubectl_cmd wait --for=condition=Available deployment/stream-processing -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/operations-api -n data-pipeline --timeout=300s
 
 echo "Deployment finished. Run scripts/minikube/smoke-test.sh to verify pipeline."

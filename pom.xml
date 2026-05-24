@@ -22,7 +22,6 @@
     <modules>
         <module>tcp-ingress</module>
         <module>stream-processing</module>
-        <module>operations-api</module>
     </modules>
 
     <properties>
