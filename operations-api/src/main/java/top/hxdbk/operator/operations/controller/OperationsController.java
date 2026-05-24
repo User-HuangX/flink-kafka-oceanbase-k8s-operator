@@ -12,7 +12,7 @@ public class OperationsController {
     @GetMapping("/overview")
     public Overview overview() {
         return new Overview(List.of(
-                "service-registry",
+                "nacos",
                 "tcp-ingress",
                 "stream-processing",
                 "operations-api"

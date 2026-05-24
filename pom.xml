@@ -20,7 +20,6 @@
     <description>Distributed big-data processing services based on Flink, Kafka, Netty and OceanBase.</description>
 
     <modules>
-        <module>service-registry</module>
         <module>tcp-ingress</module>
         <module>stream-processing</module>
         <module>operations-api</module>

@@ -1,10 +1,9 @@
 # flink-kafka-oceanbase-k8s-operator
 
-面向远程高吞吐数据接入的大数据处理服务骨架，当前按微服务边界拆成 4 个 Maven 模块：
+面向远程高吞吐数据接入的大数据处理服务骨架，当前按微服务边界拆成 3 个 Maven 模块（注册中心使用独立 Nacos 镜像）：
 
 | 模块 | 职责 | 默认端口 |
 | --- | --- | --- |
-| `service-registry` | 服务注册元数据和运维发现入口 | `8080` |
 | `tcp-ingress` | 远程 TCP 数据接入网关，接收数据并写入 Kafka 原始主题 | HTTP `8081` / TCP `9000` |
 | `stream-processing` | 处理主调用链，消费 Kafka 原始主题，抽象处理后直接写入 OceanBase | 无固定 HTTP 端口 |
 | `operations-api` | 可视化和运维 API 边界 | `8084` |
@@ -33,7 +32,6 @@ mvn -DskipTests package
 ## 单模块启动
 
 ```bash
-mvn -pl service-registry spring-boot:run
 mvn -pl tcp-ingress spring-boot:run
 mvn -pl stream-processing spring-boot:run
 mvn -pl operations-api spring-boot:run
