@@ -2,7 +2,9 @@ package top.hxdbk.operator.processing.chain;
 
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
+import java.util.List;
 import lombok.Builder;
+import lombok.Singular;
 import top.hxdbk.operator.processing.chain.persist.AbstractDataSink;
 import top.hxdbk.operator.processing.chain.process.AbstractMessageProcessor;
 import top.hxdbk.operator.processing.chain.receive.AbstractUpstreamSource;
@@ -16,15 +18,20 @@ import top.hxdbk.operator.processing.chain.receive.AbstractUpstreamSource;
 public class MainProcessingChain {
 
     private final AbstractUpstreamSource upstreamSource;
-    private final AbstractMessageProcessor messageProcessor;
+    @Singular
+    private final List<AbstractMessageProcessor> messageProcessors;
     private final AbstractDataSink dataSink;
 
     public void run(StreamExecutionEnvironment environment) {
-        if (upstreamSource == null || messageProcessor == null || dataSink == null) {
-            throw new IllegalStateException("upstreamSource, messageProcessor and dataSink must all be configured");
+        if (upstreamSource == null || messageProcessors == null || messageProcessors.isEmpty() || dataSink == null) {
+            throw new IllegalStateException("upstreamSource, messageProcessors and dataSink must all be configured");
         }
         DataStream<String> inboundStream = upstreamSource.receive(environment);
-        DataStream<ProcessedRecord> processedStream = messageProcessor.process(inboundStream);
+        DataStream<ProcessedRecord> processedStream = null;
+        for (AbstractMessageProcessor messageProcessor : messageProcessors) {
+            DataStream<ProcessedRecord> current = messageProcessor.process(inboundStream);
+            processedStream = processedStream == null ? current : processedStream.union(current);
+        }
         dataSink.persist(processedStream);
     }
 }

@@ -2,6 +2,7 @@ package top.hxdbk.operator.processing.job;
 
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.jspecify.annotations.NonNull;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -23,18 +24,18 @@ public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(FlinkKafkaOceanBaseJobLauncher.class);
     private final StreamProcessingProperties properties;
     private final AbstractUpstreamSource upstreamSource;
-    private final AbstractMessageProcessor messageProcessor;
+    private final List<AbstractMessageProcessor> messageProcessors;
     private final AbstractDataSink dataSink;
 
     public FlinkKafkaOceanBaseJobLauncher(
             StreamProcessingProperties properties,
             AbstractUpstreamSource upstreamSource,
-            AbstractMessageProcessor messageProcessor,
+            List<AbstractMessageProcessor> messageProcessors,
             AbstractDataSink dataSink
     ) {
         this.properties = properties;
         this.upstreamSource = upstreamSource;
-        this.messageProcessor = messageProcessor;
+        this.messageProcessors = messageProcessors;
         this.dataSink = dataSink;
     }
 
@@ -48,7 +49,7 @@ public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
         environment.setParallelism(properties.parallelism());
         MainProcessingChain.builder()
                 .upstreamSource(upstreamSource)
-                .messageProcessor(messageProcessor)
+                .messageProcessors(messageProcessors)
                 .dataSink(dataSink)
                 .build()
                 .run(environment);
