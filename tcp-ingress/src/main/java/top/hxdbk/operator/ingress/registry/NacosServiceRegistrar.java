@@ -7,11 +7,15 @@ import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class NacosServiceRegistrar {
+
+    private static final Logger log = LoggerFactory.getLogger(NacosServiceRegistrar.class);
 
     @Value("${app.nacos.server-addr}")
     private String serverAddr;
@@ -51,8 +55,10 @@ public class NacosServiceRegistrar {
                 instance.setHealthy(true);
                 namingService.registerInstance(serviceName, instance);
                 registered.set(true);
+                log.info("Nacos service registered: {} {}:{}", serviceName, ip, port);
                 return;
             } catch (Exception exception) {
+                log.warn("Nacos register retry for {} failed: {}", serviceName, exception.getMessage());
                 try {
                     Thread.sleep(2000);
                 } catch (InterruptedException interruptedException) {

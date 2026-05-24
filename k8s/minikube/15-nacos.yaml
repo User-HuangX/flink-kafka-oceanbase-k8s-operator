@@ -23,6 +23,12 @@ spec:
             - name: http
               containerPort: 8848
               protocol: TCP
+            - name: grpc-client
+              containerPort: 9848
+              protocol: TCP
+            - name: grpc-server
+              containerPort: 9849
+              protocol: TCP
           env:
             - name: MODE
               value: "standalone"
@@ -53,4 +59,12 @@ spec:
       port: 8848
       targetPort: http
       nodePort: 30848
+      protocol: TCP
+    - name: grpc-client
+      port: 9848
+      targetPort: grpc-client
+      protocol: TCP
+    - name: grpc-server
+      port: 9849
+      targetPort: grpc-server
       protocol: TCP
