@@ -40,3 +40,5 @@ spec:
               value: ""
             - name: OCEANBASE_TABLE
               value: "processed_data"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Dproject.name=stream-processing -Dcsp.sentinel.dashboard.server=sentinel-dashboard.data-pipeline.svc.cluster.local:8858 -Dcsp.sentinel.api.port=18772"

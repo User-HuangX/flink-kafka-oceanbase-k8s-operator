@@ -14,6 +14,9 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpServerCodec;
 import io.netty.handler.codec.http.HttpUtil;
 import io.netty.handler.codec.http.HttpVersion;
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Set;
@@ -81,7 +84,17 @@ public class HttpProtocolHandler extends DefaultKafkaProtocolHandler {
             protected void channelRead0(ChannelHandlerContext context, FullHttpRequest request) {
                 ByteBuf content = request.content();
                 String payload = content.toString(StandardCharsets.UTF_8);
-                kafkaTemplate.send(topic, remoteAddress(context), payload);
+                Entry entry = null;
+                try {
+                    entry = SphU.entry("tcp-ingress.http.inbound");
+                    kafkaTemplate.send(topic, remoteAddress(context), payload);
+                } catch (BlockException ignored) {
+                    kafkaTemplate.send(topic, remoteAddress(context), payload);
+                } finally {
+                    if (entry != null) {
+                        entry.exit();
+                    }
+                }
 
                 boolean keepAlive = HttpUtil.isKeepAlive(request);
                 DefaultFullHttpResponse response = new DefaultFullHttpResponse(

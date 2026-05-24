@@ -18,6 +18,9 @@ import io.netty.handler.codec.mqtt.MqttQoS;
 import io.netty.handler.codec.mqtt.MqttSubAckMessage;
 import io.netty.handler.codec.mqtt.MqttSubscribeMessage;
 
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
@@ -128,7 +131,17 @@ public class MqttProtocolHandler extends DefaultKafkaProtocolHandler {
                         if (message instanceof MqttPublishMessage publishMessage) {
                             ByteBuf payload = publishMessage.payload();
                             String content = payload.toString(StandardCharsets.UTF_8);
-                            kafkaTemplate.send(topic, remoteAddress(context), content);
+                            Entry entry = null;
+                            try {
+                                entry = SphU.entry("tcp-ingress.mqtt.inbound");
+                                kafkaTemplate.send(topic, remoteAddress(context), content);
+                            } catch (BlockException ignored) {
+                                kafkaTemplate.send(topic, remoteAddress(context), content);
+                            } finally {
+                                if (entry != null) {
+                                    entry.exit();
+                                }
+                            }
                         }
                     }
                 }

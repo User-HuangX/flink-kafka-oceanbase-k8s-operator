@@ -1,6 +1,9 @@
 package top.hxdbk.operator.processing.bridge;
 
 import jakarta.annotation.PreDestroy;
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
@@ -40,7 +43,17 @@ public class KafkaToOceanBaseBridgeConsumer {
             concurrency = "${app.processing.consumer-concurrency:1}"
     )
     public void consume(String payload) {
-        pendingPayloads.offer(normalizePayload(payload));
+        Entry entry = null;
+        try {
+            entry = SphU.entry("stream-processing.kafka.consume");
+            pendingPayloads.offer(normalizePayload(payload));
+        } catch (BlockException ignored) {
+            pendingPayloads.offer(normalizePayload(payload));
+        } finally {
+            if (entry != null) {
+                entry.exit();
+            }
+        }
         pendingCount.incrementAndGet();
     }
 
@@ -84,11 +97,25 @@ public class KafkaToOceanBaseBridgeConsumer {
             if (batch.isEmpty()) break;
             pendingCount.addAndGet(-batch.size());
             try {
-                jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
-                        (ps, item) -> {
-                            ps.setString(1, item);
-                            ps.setString(2, "kafka");
-                        });
+                Entry entry = null;
+                try {
+                    entry = SphU.entry("stream-processing.jdbc.batch");
+                    jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
+                            (ps, item) -> {
+                                ps.setString(1, item);
+                                ps.setString(2, "kafka");
+                            });
+                } catch (BlockException ignored) {
+                    jdbcTemplate.batchUpdate(insertSql, batch, batch.size(),
+                            (ps, item) -> {
+                                ps.setString(1, item);
+                                ps.setString(2, "kafka");
+                            });
+                } finally {
+                    if (entry != null) {
+                        entry.exit();
+                    }
+                }
             } catch (DataAccessException batchException) {
                 for (String item : batch) {
                     try {

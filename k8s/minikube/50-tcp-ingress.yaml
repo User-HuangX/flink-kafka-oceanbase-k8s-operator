@@ -35,6 +35,8 @@ spec:
               value: "kafka.data-pipeline.svc.cluster.local:9092"
             - name: KAFKA_RAW_TOPIC
               value: "remote-raw-data"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Dproject.name=tcp-ingress -Dcsp.sentinel.dashboard.server=sentinel-dashboard.data-pipeline.svc.cluster.local:8858 -Dcsp.sentinel.api.port=18771"
 ---
 apiVersion: v1
 kind: Service

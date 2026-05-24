@@ -4,6 +4,9 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.SimpleChannelInboundHandler;
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import io.netty.handler.codec.LineBasedFrameDecoder;
 import io.netty.handler.codec.string.StringDecoder;
 import io.netty.handler.codec.string.StringEncoder;
@@ -49,7 +52,17 @@ public class RawProtocolHandler extends DefaultKafkaProtocolHandler {
         pipeline.addLast(new SimpleChannelInboundHandler<String>() {
             @Override
             protected void channelRead0(ChannelHandlerContext context, String message) {
-                kafkaTemplate.send(topic, remoteAddress(context), message);
+                Entry entry = null;
+                try {
+                    entry = SphU.entry("tcp-ingress.raw.inbound");
+                    kafkaTemplate.send(topic, remoteAddress(context), message);
+                } catch (BlockException ignored) {
+                    kafkaTemplate.send(topic, remoteAddress(context), message);
+                } finally {
+                    if (entry != null) {
+                        entry.exit();
+                    }
+                }
                 context.writeAndFlush("OK\n");
             }
         });
