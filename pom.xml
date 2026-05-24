@@ -22,6 +22,7 @@
     <modules>
         <module>tcp-ingress</module>
         <module>stream-processing</module>
+        <module>load-client</module>
     </modules>
 
     <properties>
