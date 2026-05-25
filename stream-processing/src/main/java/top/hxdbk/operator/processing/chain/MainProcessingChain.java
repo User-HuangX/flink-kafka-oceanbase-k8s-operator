@@ -43,6 +43,7 @@ public class MainProcessingChain {
      * </ol>
      */
     public void run(StreamExecutionEnvironment environment) {
+        // 前置校验 — 确保三段式管道的所有环节都已注入（Lombok @Builder 可能遗漏）
         if (upstreamSource == null || messageProcessors == null || messageProcessors.isEmpty() || dataSink == null) {
             throw new IllegalStateException("upstreamSource, messageProcessors and dataSink must all be configured");
         }
@@ -51,19 +52,25 @@ public class MainProcessingChain {
                 messageProcessors.stream().map(p -> p.getClass().getSimpleName()).collect(Collectors.joining(", ")),
                 dataSink.getClass().getSimpleName());
 
+        // 第一阶段: 从上游 Source 读取原始数据流（Kafka → DataStream<String>）
         DataStream<String> inboundStream = upstreamSource.receive(environment);
         log.info("入站数据流已创建，来源：{}", upstreamSource.getClass().getSimpleName());
 
+        // 第二阶段: 遍历所有 MessageProcessor，每个对原始流做一次独立 transform
+        // 所有 processor 的输出通过 DataStream.union() 合并为一个流
         DataStream<ProcessedRecord> processedStream = null;
         for (AbstractMessageProcessor messageProcessor : messageProcessors) {
             log.info("开始执行处理器：{}", messageProcessor.getClass().getSimpleName());
+            // 每个 processor 都基于原始的 inboundStream 做处理（而非上个 processor 的输出）
             DataStream<ProcessedRecord> current = messageProcessor.process(inboundStream);
+            // 首次赋值，后续每次 union 合并到 processedStream 中
             processedStream = processedStream == null ? current : processedStream.union(current);
             log.info("处理器 {} 完成，输出流 parallelism={}",
                     messageProcessor.getClass().getSimpleName(),
                     current.getParallelism());
         }
 
+        // 第三阶段: 将合并后的处理结果流写入下游存储（OceanBase）
         log.info("将 {} 个处理器的输出写入 {}",
                 messageProcessors.size(), dataSink.getClass().getSimpleName());
         dataSink.persist(processedStream);

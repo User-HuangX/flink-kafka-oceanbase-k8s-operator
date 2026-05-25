@@ -60,7 +60,10 @@ public class NacosServiceRegistrar {
 
     @PostConstruct
     public void register() {
+        // 使用独立后台线程注册，不阻塞 Spring 主线程的 Bean 初始化流程
+        // 因为此时 Nacos 服务可能尚未就绪（K8s 中服务间启动顺序不确定）
         Thread registerThread = new Thread(this::registerWithRetry, "nacos-register-stream-processing");
+        // 设为守护线程：防止线程泄漏导致 JVM 无法退出
         registerThread.setDaemon(true);
         registerThread.start();
     }
@@ -72,28 +75,36 @@ public class NacosServiceRegistrar {
      * 3. 失败则等待 2 秒后重试，直到成功或应用关闭
      */
     private void registerWithRetry() {
+        // 循环条件: 应用正在运行 且 尚未注册成功
         while (running && !registered.get()) {
             try {
+                // 延迟初始化 NamingService：只在首次循环时创建
+                // 避免在 Spring 属性注入完成前就尝试连接
                 if (namingService == null) {
                     Properties properties = new Properties();
                     properties.setProperty("serverAddr", serverAddr);
                     properties.setProperty("namespace", namespace);
                     namingService = NacosFactory.createNamingService(properties);
                 }
+                // 构造临时实例信息：IP + 端口，ephemeral=true 表示由心跳保活
                 Instance instance = new Instance();
                 instance.setIp(ip);
                 instance.setPort(port);
+                // 临时实例: Nacos 通过客户端心跳维持健康状态，实例退出后自动摘除
                 instance.setEphemeral(true);
                 instance.setHealthy(true);
                 namingService.registerInstance(serviceName, instance);
+                // 注册成功: 设置标志位，下次循环条件不满足自动退出
                 registered.set(true);
                 log.info("Nacos service registered: {} {}:{}", serviceName, ip, port);
                 return;
             } catch (Exception exception) {
+                // 注册失败（网络不通/Nacos 未就绪）：记录警告并等待后重试
                 log.warn("Nacos register retry for {} failed: {}", serviceName, exception.getMessage());
                 try {
                     Thread.sleep(RETRY_INTERVAL_MS);
                 } catch (InterruptedException interruptedException) {
+                    // 收到中断信号（应用关闭）：恢复中断状态并退出循环
                     Thread.currentThread().interrupt();
                     return;
                 }
@@ -103,21 +114,26 @@ public class NacosServiceRegistrar {
 
     /**
      * 应用关闭时优雅注销：
-     * 1. 如果曾注册成功，向 Nacos 发送 deregister 请求
-     * 2. 关闭 NamingService 客户端连接
+     * 1. 如果曾注册成功，向 Nacos 发送 deregister 请求，避免 Nacos 残留僵尸实例
+     * 2. 关闭 NamingService 客户端连接，释放线程池资源
      */
     @PreDestroy
     public void deregister() {
+        // 通知后台重试线程不再重试（虽然 @PreDestroy 时线程已几乎不会执行）
         running = false;
         if (namingService == null) {
+            // 从未创建 NamingService（可能是注册尚未开始就关闭），无需清理
             return;
         }
         try {
             if (registered.get()) {
+                // 主动摘除本实例，使 Nacos 立即更新服务列表，下游消费者快速感知
                 namingService.deregisterInstance(serviceName, ip, port);
             }
+            // 关闭 NamingService 客户端（释放 HTTP/gRPC 连接和内部线程池）
             namingService.shutDown();
         } catch (Exception ignored) {
+            // 关闭阶段异常忽略，不影响 Spring 正常退出流程
         }
     }
 }

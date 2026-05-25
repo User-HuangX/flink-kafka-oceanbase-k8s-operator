@@ -20,7 +20,7 @@ eval "$(minikube docker-env)"
 echo "[3/7] 预热基础镜像 + 构建本地镜像"
 # 预拉取基础镜像（国内网络兜底：加速器失败则从 DaoCloud 镜像仓库直拉）
 # shellcheck disable=SC2043
-for base in "eclipse-temurin:21-jre"; do
+for base in "eclipse-temurin:21-jdk" "eclipse-temurin:21-jre"; do
   if ! docker image inspect "$base" > /dev/null 2>&1; then
     docker pull "$base" 2>/dev/null ||
       { docker pull "docker.m.daocloud.io/$base" && docker tag "docker.m.daocloud.io/$base" "$base"; } ||

@@ -24,11 +24,12 @@ spec:
               CREATE DATABASE IF NOT EXISTS test;
               USE test;
               CREATE TABLE IF NOT EXISTS processed_data (
-                id BIGINT PRIMARY KEY AUTO_INCREMENT,
+                id BIGINT PRIMARY KEY,
                 payload LONGTEXT,
                 source VARCHAR(64),
                 received_at TIMESTAMP NULL,
                 processed_at TIMESTAMP NULL
               );
+              ALTER TABLE processed_data MODIFY COLUMN id BIGINT NOT NULL;
               ALTER TABLE processed_data MODIFY COLUMN payload LONGTEXT;
               SQL

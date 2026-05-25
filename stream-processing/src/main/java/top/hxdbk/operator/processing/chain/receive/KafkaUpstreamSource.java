@@ -39,15 +39,23 @@ public class KafkaUpstreamSource extends AbstractUpstreamSource {
 
     @Override
     public DataStreamSource<String> receive(StreamExecutionEnvironment environment) {
+        // 使用 Flink 1.20+ 的新版 KafkaSource API（替代已弃用的 FlinkKafkaConsumer）
         KafkaSource<String> source = KafkaSource.<String>builder()
+                // 配置 Kafka 集群地址，来源: app.processing.bootstrap-servers
                 .setBootstrapServers(properties.bootstrapServers())
+                // 订阅 topic，来源: app.processing.source-topic，默认 remote-raw-data
                 .setTopics(properties.sourceTopic())
+                // 消费者组，来源: app.processing.consumer-group，默认 stream-processor
                 .setGroupId(properties.consumerGroup())
+                // 偏移量策略：从最新位置开始消费，重启时不回溯历史数据
                 .setStartingOffsets(OffsetsInitializer.latest())
+                // 反序列化器：SimpleStringSchema 按 UTF-8 解码 Kafka value 为 String
                 .setValueOnlyDeserializer(new SimpleStringSchema())
                 .build();
 
         // 将 KafkaSource 注册到 Flink 环境，生成 DataStreamSource<String>
+        // WatermarkStrategy.noWatermarks(): 不需要事件时间语义，只做简单转换后写入 DB
+        // source 名称 "kafka-source" 用于 Flink Web UI 中标识此 Source 算子
         return environment.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source");
     }
 }

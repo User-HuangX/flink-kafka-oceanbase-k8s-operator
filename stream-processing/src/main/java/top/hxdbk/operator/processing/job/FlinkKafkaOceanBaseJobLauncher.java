@@ -1,5 +1,6 @@
 package top.hxdbk.operator.processing.job;
 
+import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.jspecify.annotations.NonNull;
 import java.util.List;
@@ -55,21 +56,42 @@ public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
 
     @Override
     public void run(String @NonNull ... args) throws Exception {
+        // 非 Flink 模式：跳过管道构建，由 Spring KafkaListener 直接 JDBC 写入
+        // （旧 bridge 模式，保留配置项兼容性）
         if (!properties.flinkEnabled()) {
             log.info("Flink pipeline disabled by config, using Kafka listener bridge mode");
             return;
         }
-        StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment();
+
+        // 创建 Flink 批流一体执行环境：自动识别 local/cluster 模式
+        // parent-first-patterns 确保 Flink 框架类从 Spring Boot 的 LaunchedURLClassLoader 加载
+        Configuration flinkConfig = new Configuration();
+        flinkConfig.setString("classloader.resolve-order", "child-first");
+        StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment(flinkConfig);
+        // 设置全局并行度（每个算子的默认并发数）
         environment.setParallelism(properties.parallelism());
+
+        // 使用 Builder 模式组装三段式管道：Source → Processors → Sink
         MainProcessingChain.builder()
-                .upstreamSource(upstreamSource)
-                .messageProcessors(messageProcessors)
-                .dataSink(dataSink)
+                .upstreamSource(upstreamSource)           // Kafka 数据源
+                .messageProcessors(messageProcessors)     // 消息处理器列表（Spring 注入）
+                .dataSink(dataSink)                       // OceanBase 写入器
                 .build()
-                .run(environment);
+                .run(environment);                        // 在 Flink 环境上构建 DataStream 图
 
         log.info("Starting Flink Kafka->OceanBase pipeline, sourceTopic={}, consumerGroup={}, oceanbaseTable={}, parallelism={}",
                 properties.sourceTopic(), properties.consumerGroup(), properties.oceanbaseTable(), properties.parallelism());
-        environment.execute("stream-processing-kafka-oceanbase-pipeline");
+
+        // 提交任务到集群（local 模式自动启动嵌入式集群）
+        // Spring Boot fat jar 需要将上下文类加载器设为 LaunchedURLClassLoader，
+        // 否则 Flink JobMaster 的反序列化无法加载 BOOT-INF/lib 下的框架类
+        Thread currentThread = Thread.currentThread();
+        ClassLoader originalClassLoader = currentThread.getContextClassLoader();
+        try {
+            currentThread.setContextClassLoader(getClass().getClassLoader());
+            environment.execute("stream-processing-kafka-oceanbase-pipeline");
+        } finally {
+            currentThread.setContextClassLoader(originalClassLoader);
+        }
     }
 }

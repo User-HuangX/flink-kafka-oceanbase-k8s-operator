@@ -1,6 +1,5 @@
 package top.hxdbk.operator.processing.chain.process;
 
-import java.time.Instant;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.springframework.stereotype.Component;
 import top.hxdbk.operator.processing.chain.ProcessedRecord;
@@ -31,14 +30,10 @@ public class DefaultMessageProcessor extends AbstractMessageProcessor {
 
     @Override
     public DataStream<ProcessedRecord> process(DataStream<String> inboundStream) {
-        return inboundStream.map(payload -> {
-            String normalizedPayload = payload == null ? "" : payload.trim();
-            int maxLength = Math.max(properties.payloadMaxLength(), 1);
-            if (normalizedPayload.length() > maxLength) {
-                normalizedPayload = normalizedPayload.substring(0, maxLength);
-            }
-            Instant now = Instant.now();
-            return new ProcessedRecord(normalizedPayload, "kafka", now, now);
-        });
+        return inboundStream.map(new ProcessedRecordMapFunction(
+                properties.payloadMaxLength(),
+                SnowflakeWorkerIdResolver.resolve(properties.snowflakeWorkerId(), System.getenv("NACOS_IP")),
+                properties.snowflakeDatacenterId()
+        ));
     }
 }

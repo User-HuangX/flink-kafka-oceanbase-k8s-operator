@@ -20,6 +20,8 @@ spec:
           image: stream-processing:local
           imagePullPolicy: IfNotPresent
           env:
+            - name: STREAM_FLINK_ENABLED
+              value: "true"
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: "kafka.data-pipeline.svc.cluster.local:9092"
             - name: STREAM_SOURCE_TOPIC

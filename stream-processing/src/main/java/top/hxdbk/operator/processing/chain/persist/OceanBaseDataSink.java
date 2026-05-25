@@ -31,20 +31,28 @@ public class OceanBaseDataSink extends AbstractDataSink {
 
     @Override
     public void persist(DataStream<ProcessedRecord> processedStream) {
+        // 构造 INSERT 语句，表名从配置动态拼接（默认 processed_data）
         String sql = "INSERT INTO " + oceanbaseTable
-                + " (payload, source, received_at, processed_at) VALUES (?, ?, ?, ?)";
+                + " (id, payload, source, received_at, processed_at) VALUES (?, ?, ?, ?, ?)";
+
+        // 使用 Flink JDBC Sink Builder API（替代已弃用的 JdbcSink.sink()）
         processedStream.sinkTo(JdbcSink.<ProcessedRecord>builder()
+                // SQL 预处理语句 + 参数赋值：按列顺序绑定 ProcessedRecord 字段
                 .withQueryStatement(sql, (statement, processedRecord) -> {
-                    statement.setString(1, processedRecord.payload());
-                    statement.setString(2, processedRecord.source());
-                    statement.setObject(3, processedRecord.receivedAt());
-                    statement.setObject(4, processedRecord.processedAt());
+                    statement.setLong(1, processedRecord.id());           // id
+                    statement.setString(2, processedRecord.payload());    // payload
+                    statement.setString(3, processedRecord.source());     // source
+                    statement.setObject(4, processedRecord.receivedAt()); // received_at
+                    statement.setObject(5, processedRecord.processedAt());// processed_at
                 })
+                // 批量写入策略：攒够 500 条 或 间隔 1 秒，有一个满足即触发 flush
+                // 最多重试 3 次（网络抖动等临时故障容忍）
                 .withExecutionOptions(JdbcExecutionOptions.builder()
                         .withBatchSize(500)
                         .withBatchIntervalMs(1000)
                         .withMaxRetries(3)
                         .build())
+                // at-least-once 语义：OceanBase/MySQL JDBC 驱动 + 自动重试保证不丢
                 .buildAtLeastOnce(new JdbcConnectionOptions.JdbcConnectionOptionsBuilder()
                         .withUrl(oceanbaseUrl)
                         .withDriverName("com.mysql.cj.jdbc.Driver")
