@@ -14,17 +14,31 @@ import top.hxdbk.operator.processing.chain.MainProcessingChain;
 import top.hxdbk.operator.processing.config.StreamProcessingProperties;
 
 /**
- * Author: User-HuangX
- * Date: 2026-05-23 00:00
- * Purpose: Starts Flink KafkaSource pipeline and writes inbound data to OceanBase.
+ * Flink 任务启动器 — 通过 CommandLineRunner 在 Spring 启动后触发。
+ * <p>
+ * 如果配置 {@code flink.enabled=true}，则组装 Flink 数据管道：
+ * <pre>
+ *   KafkaSource → MainProcessingChain(processors) → OceanBaseDataSink
+ * </pre>
+ * 否则跳过，走 Spring Kafka Listener 桥接模式。
+ * <p>
+ * 数据路径：Kafka source topic → AbstractMessageProcessor 链 → OceanBase 表
  */
 @Component
 public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(FlinkKafkaOceanBaseJobLauncher.class);
+
+    /** 模块配置（topic、consumerGroup、parallelism 等） */
     private final StreamProcessingProperties properties;
+
+    /** Flink Kafka Source（从 Kafka 读取数据） */
     private final AbstractUpstreamSource upstreamSource;
+
+    /** 消息处理链（多个 processor 串联处理） */
     private final List<AbstractMessageProcessor> messageProcessors;
+
+    /** OceanBase 数据写入终点 */
     private final AbstractDataSink dataSink;
 
     public FlinkKafkaOceanBaseJobLauncher(

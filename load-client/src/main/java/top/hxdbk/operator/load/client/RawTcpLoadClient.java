@@ -18,7 +18,7 @@ import java.util.concurrent.locks.LockSupport;
 public class RawTcpLoadClient {
 
     public static void main(String[] args) throws InterruptedException {
-        String host = env("LOAD_HOST", "127.0.0.1");
+        String host = env("LOAD_HOST", "192.168.49.2");
         int port = envInt("LOAD_PORT", 30900);
         int totalQps = envInt("LOAD_QPS", 50000);
         int connections = Math.max(1, envInt("LOAD_CONNECTIONS", 20));
