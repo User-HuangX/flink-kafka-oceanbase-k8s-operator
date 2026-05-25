@@ -24,6 +24,16 @@ spec:
               containerPort: 8081
             - name: tcp-ingress
               containerPort: 9000
+          readinessProbe:
+            tcpSocket:
+              port: tcp-ingress
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: tcp-ingress
+            initialDelaySeconds: 60
+            periodSeconds: 20
           env:
             - name: NETTY_MANAGEMENT_PORT
               value: "8081"

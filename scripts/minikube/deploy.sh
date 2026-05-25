@@ -38,10 +38,10 @@ kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/16-sentinel-dashboard.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/20-oceanbase.yaml"
 
 echo "[5/7] 等待中间件就绪"
-kubectl_cmd wait --for=condition=Available deployment/kafka -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/nacos -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/sentinel-dashboard -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/oceanbase -n data-pipeline --timeout=600s
+kubectl_cmd rollout status deployment/kafka -n data-pipeline --timeout=300s
+kubectl_cmd rollout status deployment/nacos -n data-pipeline --timeout=300s
+kubectl_cmd rollout status deployment/sentinel-dashboard -n data-pipeline --timeout=300s
+kubectl_cmd wait --for=condition=Available deployment/oceanbase -n data-pipeline --timeout=1200s
 
 echo "[6/7] 创建 Kafka 主题（8 分区）"
 if ! kubectl_cmd exec -n data-pipeline deployment/kafka -- rpk topic create remote-raw-data -p 8; then
@@ -55,7 +55,7 @@ kubectl_cmd wait --for=condition=complete job/oceanbase-init -n data-pipeline --
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/50-tcp-ingress.yaml"
 kubectl_cmd apply -f "$ROOT_DIR/k8s/minikube/60-stream-processing.yaml"
 
-kubectl_cmd wait --for=condition=Available deployment/tcp-ingress -n data-pipeline --timeout=300s
-kubectl_cmd wait --for=condition=Available deployment/stream-processing -n data-pipeline --timeout=300s
+kubectl_cmd rollout status deployment/tcp-ingress -n data-pipeline --timeout=300s
+kubectl_cmd rollout status deployment/stream-processing -n data-pipeline --timeout=300s
 
 echo "部署完成。可执行 scripts/minikube/smoke-test.sh 验证链路。"

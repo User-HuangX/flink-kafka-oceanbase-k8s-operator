@@ -1,5 +1,9 @@
 package top.hxdbk.operator.processing.chain.persist;
 
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
+import org.apache.flink.api.common.functions.MapFunction;
 import org.apache.flink.connector.jdbc.JdbcConnectionOptions;
 import org.apache.flink.connector.jdbc.JdbcExecutionOptions;
 import org.apache.flink.connector.jdbc.core.datastream.sink.JdbcSink;
@@ -35,8 +39,22 @@ public class OceanBaseDataSink extends AbstractDataSink {
         String sql = "INSERT INTO " + oceanbaseTable
                 + " (id, payload, source, received_at, processed_at) VALUES (?, ?, ?, ?, ?)";
 
+        // 数据库写入流量监控 — 每条记录写入前上报 Sentinel 指标
+        DataStream<ProcessedRecord> monitored = processedStream.map(
+                (MapFunction<ProcessedRecord, ProcessedRecord>) record -> {
+                    Entry entry = null;
+                    try {
+                        entry = SphU.entry("stream-processing.db.write");
+                    } catch (BlockException ignored) {
+                    }
+                    if (entry != null) {
+                        entry.exit();
+                    }
+                    return record;
+                });
+
         // 使用 Flink JDBC Sink Builder API（替代已弃用的 JdbcSink.sink()）
-        processedStream.sinkTo(JdbcSink.<ProcessedRecord>builder()
+        monitored.sinkTo(JdbcSink.<ProcessedRecord>builder()
                 // SQL 预处理语句 + 参数赋值：按列顺序绑定 ProcessedRecord 字段
                 .withQueryStatement(sql, (statement, processedRecord) -> {
                     statement.setLong(1, processedRecord.id());           // id

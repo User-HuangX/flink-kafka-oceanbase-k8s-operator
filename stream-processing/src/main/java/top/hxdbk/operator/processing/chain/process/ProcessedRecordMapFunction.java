@@ -2,6 +2,9 @@ package top.hxdbk.operator.processing.chain.process;
 
 import cn.hutool.core.lang.Snowflake;
 import cn.hutool.core.util.IdUtil;
+import com.alibaba.csp.sentinel.Entry;
+import com.alibaba.csp.sentinel.SphU;
+import com.alibaba.csp.sentinel.slots.block.BlockException;
 import java.time.Instant;
 import org.apache.flink.api.common.functions.OpenContext;
 import org.apache.flink.api.common.functions.RichMapFunction;
@@ -33,15 +36,26 @@ public class ProcessedRecordMapFunction extends RichMapFunction<String, Processe
 
     @Override
     public ProcessedRecord map(String payload) {
-        if (snowflake == null) {
-            snowflake = IdUtil.getSnowflake(workerId, datacenterId);
+        Entry entry = null;
+        try {
+            entry = SphU.entry("stream-processing.process.inbound");
+        } catch (BlockException ignored) {
         }
-        String normalizedPayload = payload == null ? "" : payload.trim();
-        int maxLength = Math.max(payloadMaxLength, 1);
-        if (normalizedPayload.length() > maxLength) {
-            normalizedPayload = normalizedPayload.substring(0, maxLength);
+        try {
+            if (snowflake == null) {
+                snowflake = IdUtil.getSnowflake(workerId, datacenterId);
+            }
+            String normalizedPayload = payload == null ? "" : payload.trim();
+            int maxLength = Math.max(payloadMaxLength, 1);
+            if (normalizedPayload.length() > maxLength) {
+                normalizedPayload = normalizedPayload.substring(0, maxLength);
+            }
+            Instant now = Instant.now();
+            return new ProcessedRecord(snowflake.nextId(), normalizedPayload, "kafka", now, now);
+        } finally {
+            if (entry != null) {
+                entry.exit();
+            }
         }
-        Instant now = Instant.now();
-        return new ProcessedRecord(snowflake.nextId(), normalizedPayload, "kafka", now, now);
     }
 }
