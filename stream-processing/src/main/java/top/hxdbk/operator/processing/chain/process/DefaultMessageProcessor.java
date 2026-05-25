@@ -7,9 +7,18 @@ import top.hxdbk.operator.processing.chain.ProcessedRecord;
 import top.hxdbk.operator.processing.config.StreamProcessingProperties;
 
 /**
- * Author: User-HuangX
- * Date: 2026-05-23 00:00
- * Purpose: Provides default processing implementation for upstream records.
+ * 默认消息处理器 — 对原始 Kafka 消息做标准化处理后转为 {@link ProcessedRecord}。
+ * <p>
+ * 处理逻辑：
+ * <ol>
+ *   <li>空值处理：null → 空字符串</li>
+ *   <li>前后空白修剪：{@code payload.trim()}</li>
+ *   <li>超⻓截断：超出 {@code payloadMaxLength} 的部分直接丢弃</li>
+ *   <li>填充元数据：标记来源为 {@code "kafka"}，接收时间和处理时间都设为当前时刻</li>
+ * </ol>
+ * <p>
+ * 多个处理器时，每个处理器都会对原原始流执行上述逻辑（不共享状态），
+ * 输出通过 {@code union()} 合并。
  */
 @Component
 public class DefaultMessageProcessor extends AbstractMessageProcessor {

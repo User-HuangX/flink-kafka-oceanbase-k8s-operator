@@ -10,9 +10,23 @@ import org.springframework.stereotype.Component;
 import top.hxdbk.operator.processing.config.StreamProcessingProperties;
 
 /**
- * Author: User-HuangX
- * Date: 2026-05-23 00:00
- * Purpose: Default upstream source implementation based on Kafka.
+ * Kafka 数据源实现 — 使用 Flink 1.20+ 的 {@link KafkaSource} API。
+ * <p>
+ * 配置项全部通过 {@link StreamProcessingProperties} 注入：
+ * <ul>
+ *   <li>Kafka 集群地址 — {@code app.processing.bootstrap-servers}</li>
+ *   <li>消费 Topic    — {@code app.processing.source-topic}</li>
+ *   <li>Consumer Group — {@code app.processing.consumer-group}</li>
+ * </ul>
+ * <p>
+ * 关键行为：
+ * <ul>
+ *   <li>从最新偏移量（latest）开始消费，适合流式实时处理场景</li>
+ *   <li>使用 {@link SimpleStringSchema} 反序列化 Kafka Value（UTF-8 文本）</li>
+ *   <li>不抽取 Watermark（{@link WatermarkStrategy#noWatermarks()}），
+ *       因为无需基于事件时间的窗口计算</li>
+ *   <li>Source 名称固定为 {@code "kafka-source"}，方便 Flink Web UI 监控</li>
+ * </ul>
  */
 @Component
 public class KafkaUpstreamSource extends AbstractUpstreamSource {
@@ -32,6 +46,8 @@ public class KafkaUpstreamSource extends AbstractUpstreamSource {
                 .setStartingOffsets(OffsetsInitializer.latest())
                 .setValueOnlyDeserializer(new SimpleStringSchema())
                 .build();
+
+        // 将 KafkaSource 注册到 Flink 环境，生成 DataStreamSource<String>
         return environment.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-source");
     }
 }

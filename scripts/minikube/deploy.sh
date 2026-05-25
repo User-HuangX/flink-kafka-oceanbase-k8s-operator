@@ -17,7 +17,16 @@ mvn -DskipTests package -f "$ROOT_DIR/pom.xml"
 echo "[2/7] 切换到 Minikube Docker 环境"
 eval "$(minikube docker-env)"
 
-echo "[3/7] 构建本地镜像"
+echo "[3/7] 预热基础镜像 + 构建本地镜像"
+# 预拉取基础镜像（国内网络兜底：加速器失败则从 DaoCloud 镜像仓库直拉）
+# shellcheck disable=SC2043
+for base in "eclipse-temurin:21-jre"; do
+  if ! docker image inspect "$base" > /dev/null 2>&1; then
+    docker pull "$base" 2>/dev/null ||
+      { docker pull "docker.m.daocloud.io/$base" && docker tag "docker.m.daocloud.io/$base" "$base"; } ||
+      echo "  ⚠️  无法拉取 $base，构建可能失败"
+  fi
+done
 docker build -t tcp-ingress:local "$ROOT_DIR/tcp-ingress"
 docker build -t stream-processing:local "$ROOT_DIR/stream-processing"
 
