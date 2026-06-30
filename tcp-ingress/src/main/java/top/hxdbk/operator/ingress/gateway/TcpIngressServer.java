@@ -5,9 +5,9 @@ import io.netty.channel.ChannelFuture;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOption;
 import io.netty.channel.EventLoopGroup;
-import io.netty.channel.nio.NioEventLoopGroup;
+import io.netty.channel.epoll.EpollEventLoopGroup;
+import io.netty.channel.epoll.EpollServerSocketChannel;
 import io.netty.channel.socket.SocketChannel;
-import io.netty.channel.socket.nio.NioServerSocketChannel;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,19 +65,24 @@ public class TcpIngressServer {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void start() throws InterruptedException {
-        // Boss 单线程，负责 accept 新连接
-        bossGroup = new NioEventLoopGroup(1);
-        // Worker 默认线程数（CPU 核数 * 2），负责读写 I/O
-        workerGroup = new NioEventLoopGroup();
+        // Epoll boss 线程组，负责 accept 新连接
+        int cores = Runtime.getRuntime().availableProcessors();
+        bossGroup = new EpollEventLoopGroup(Math.max(1, cores));
+        // Worker 线程组，负责读写 I/O
+        workerGroup = new EpollEventLoopGroup(Math.max(2, cores));
         ServerBootstrap bootstrap = new ServerBootstrap()
                 // 关联 boss/worker 线程组
                 .group(bossGroup, workerGroup)
-                // 使用 NIO 服务端 SocketChannel
-                .channel(NioServerSocketChannel.class)
-                // 设置 TCP accept 队列最大长度（半连接 + 全连接）
-                .option(ChannelOption.SO_BACKLOG, 4096)
-                // 启用 TCP keepalive 探测
+                // 使用 Epoll 服务端 SocketChannel
+                .channel(EpollServerSocketChannel.class)
+                // 设置 TCP accept 队列最大长度
+                .option(ChannelOption.SO_BACKLOG, 16384)
+                .option(ChannelOption.SO_RCVBUF, 256 * 1024)
+                // 启用 TCP keepalive 探测和优化
                 .childOption(ChannelOption.SO_KEEPALIVE, true)
+                .childOption(ChannelOption.TCP_NODELAY, true)
+                .childOption(ChannelOption.SO_RCVBUF, 256 * 1024)
+                .childOption(ChannelOption.SO_SNDBUF, 256 * 1024)
                 // 每个新连接初始化时添加协议分发处理器到 Netty Pipeline
                 .childHandler(new ChannelInitializer<SocketChannel>() {
                     @Override

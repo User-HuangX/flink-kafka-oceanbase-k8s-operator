@@ -31,11 +31,11 @@ spec:
             - name: STREAM_CONSUMER_CONCURRENCY
               value: "4"
             - name: STREAM_JDBC_BATCH_SIZE
-              value: "5000"
+              value: "10000"
             - name: STREAM_JDBC_FLUSH_INTERVAL_MS
-              value: "5"
+              value: "1000"
             - name: OCEANBASE_URL
-              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true"
+              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true"
             - name: OCEANBASE_USERNAME
               value: "root"
             - name: OCEANBASE_PASSWORD

@@ -39,3 +39,5 @@ build/
 .cursor/
 .aider*
 /AGENTS.md
+/.codegraph/
+load-client-go/load-client

@@ -56,12 +56,16 @@ mvn -pl stream-processing test
 ## 压测客户端（手动停止）
 
 ```bash
-mvn -pl load-client -DskipTests package
+# 构建（纯 Go，零依赖，编译为静态二进制）
+cd load-client-go && go build -o load-client .
+
+# 运行
 LOAD_HOST=$(minikube ip) LOAD_PORT=30900 LOAD_QPS=50000 LOAD_CONNECTIONS=20 \
-java -jar load-client/target/load-client-0.0.1-SNAPSHOT.jar
+./load-client-go/load-client
 ```
 
 - 按 `Ctrl+C` 可手动停止。
+- 交叉编译：`GOOS=linux GOARCH=amd64 go build -o load-client .`
 
 ## Minikube 一键部署与验证
 

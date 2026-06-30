@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-headless
+  namespace: data-pipeline
+  labels:
+    app: kafka
+spec:
+  clusterIP: None
+  selector:
+    app: kafka
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: 9092
+      protocol: TCP
+    - name: internal
+      port: 33145
+      targetPort: 33145
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: data-pipeline
+  labels:
+    app: kafka
+spec:
+  serviceName: kafka-headless
+  replicas: 3
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      nodeSelector:
+        kubernetes.io/hostname: slave1
+      containers:
+        - name: kafka
+          image: redpandadata/redpanda:v24.1.7
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests:
+              memory: "2Gi"
+              cpu: "2"
+            limits:
+              memory: "4Gi"
+              cpu: "4"
+          ports:
+            - name: kafka
+              containerPort: 9092
+              protocol: TCP
+            - name: internal
+              containerPort: 33145
+              protocol: TCP
+          command:
+            - /bin/bash
+            - -c
+            - |
+              NODE_ID=$(echo $HOSTNAME | grep -o '[0-9]\+$')
+              ADDR="kafka-${NODE_ID}.kafka-headless.data-pipeline.svc.cluster.local"
+              if [ "$NODE_ID" = "0" ]; then
+                rpk redpanda start \
+                  --overprovisioned \
+                  --smp 2 \
+                  --memory 2G \
+                  --reserve-memory 0M \
+                  --node-id 0 \
+                  --check=false \
+                  --kafka-addr PLAINTEXT://0.0.0.0:9092 \
+                  --advertise-kafka-addr PLAINTEXT://${ADDR}:9092 \
+                  --advertise-rpc-addr ${ADDR}:33145
+              else
+                SEED="kafka-0.kafka-headless.data-pipeline.svc.cluster.local:33145"
+                rpk redpanda start \
+                  --overprovisioned \
+                  --smp 2 \
+                  --memory 2G \
+                  --reserve-memory 0M \
+                  --node-id $NODE_ID \
+                  --seeds $SEED \
+                  --check=false \
+                  --kafka-addr PLAINTEXT://0.0.0.0:9092 \
+                  --advertise-kafka-addr PLAINTEXT://${ADDR}:9092 \
+                  --advertise-rpc-addr ${ADDR}:33145
+              fi
+          readinessProbe:
+            tcpSocket:
+              port: kafka
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: kafka
+            initialDelaySeconds: 40
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: data-pipeline
+  labels:
+    app: kafka
+spec:
+  selector:
+    app: kafka
+  ports:
+    - name: kafka
+      port: 9092
+      targetPort: kafka
+      protocol: TCP

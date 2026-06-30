@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stream-processing
+  namespace: data-pipeline
+  labels:
+    app: stream-processing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stream-processing
+  template:
+    metadata:
+      labels:
+        app: stream-processing
+    spec:
+      containers:
+        - name: stream-processing
+          image: stream-processing:local
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: STREAM_FLINK_ENABLED
+              value: "true"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.data-pipeline.svc.cluster.local:9092"
+            - name: STREAM_SOURCE_TOPIC
+              value: "remote-raw-data"
+            - name: STREAM_CONSUMER_GROUP
+              value: "stream-processor"
+            - name: STREAM_PARALLELISM
+              value: "16"
+            - name: STREAM_CONSUMER_CONCURRENCY
+              value: "16"
+            - name: STREAM_JDBC_BATCH_SIZE
+              value: "2000"
+            - name: STREAM_JDBC_FLUSH_INTERVAL_MS
+              value: "100"
+            - name: OCEANBASE_URL
+              value: "jdbc:mysql://oceanbase.data-pipeline.svc.cluster.local:2881/test?useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true"
+            - name: OCEANBASE_USERNAME
+              value: "root"
+            - name: OCEANBASE_PASSWORD
+              value: ""
+            - name: OCEANBASE_TABLE
+              value: "processed_data"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos.data-pipeline.svc.cluster.local:8848"
+            - name: NACOS_NAMESPACE
+              value: "public"
+            - name: NACOS_SERVICE_NAME
+              value: "stream-processing"
+            - name: NACOS_PORT
+              value: "8082"
+            - name: NACOS_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Dproject.name=stream-processing"

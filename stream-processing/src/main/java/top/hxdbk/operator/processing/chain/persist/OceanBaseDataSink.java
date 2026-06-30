@@ -25,12 +25,16 @@ public class OceanBaseDataSink extends AbstractDataSink {
     private final String oceanbaseUsername;
     private final String oceanbasePassword;
     private final String oceanbaseTable;
+    private final int jdbcBatchSize;
+    private final long jdbcFlushIntervalMs;
 
     public OceanBaseDataSink(StreamProcessingProperties properties) {
         this.oceanbaseUrl = properties.oceanbaseUrl();
         this.oceanbaseUsername = properties.oceanbaseUsername();
         this.oceanbasePassword = properties.oceanbasePassword();
         this.oceanbaseTable = properties.oceanbaseTable();
+        this.jdbcBatchSize = properties.jdbcBatchSize();
+        this.jdbcFlushIntervalMs = properties.jdbcFlushIntervalMs();
     }
 
     @Override
@@ -54,6 +58,7 @@ public class OceanBaseDataSink extends AbstractDataSink {
                 });
 
         // 使用 Flink JDBC Sink Builder API（替代已弃用的 JdbcSink.sink()）
+        // sink 并行度设为 2，避免过多并发连接压垮 OceanBase 同时让每个 batch 攒到足够记录
         monitored.sinkTo(JdbcSink.<ProcessedRecord>builder()
                 // SQL 预处理语句 + 参数赋值：按列顺序绑定 ProcessedRecord 字段
                 .withQueryStatement(sql, (statement, processedRecord) -> {
@@ -66,8 +71,8 @@ public class OceanBaseDataSink extends AbstractDataSink {
                 // 批量写入策略：攒够 500 条 或 间隔 1 秒，有一个满足即触发 flush
                 // 最多重试 3 次（网络抖动等临时故障容忍）
                 .withExecutionOptions(JdbcExecutionOptions.builder()
-                        .withBatchSize(500)
-                        .withBatchIntervalMs(1000)
+                        .withBatchSize(jdbcBatchSize)
+                        .withBatchIntervalMs(jdbcFlushIntervalMs)
                         .withMaxRetries(3)
                         .build())
                 // at-least-once 语义：OceanBase/MySQL JDBC 驱动 + 自动重试保证不丢

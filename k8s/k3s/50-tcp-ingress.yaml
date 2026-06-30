@@ -1,0 +1,80 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tcp-ingress
+  namespace: data-pipeline
+  labels:
+    app: tcp-ingress
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tcp-ingress
+  template:
+    metadata:
+      labels:
+        app: tcp-ingress
+    spec:
+      containers:
+        - name: tcp-ingress
+          image: tcp-ingress:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http-management
+              containerPort: 8081
+            - name: tcp-ingress
+              containerPort: 9000
+          readinessProbe:
+            tcpSocket:
+              port: tcp-ingress
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: tcp-ingress
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          env:
+            - name: NETTY_MANAGEMENT_PORT
+              value: "8081"
+            - name: TCP_INGRESS_HOST
+              value: "0.0.0.0"
+            - name: TCP_INGRESS_PORT
+              value: "9000"
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              value: "kafka.data-pipeline.svc.cluster.local:9092"
+            - name: KAFKA_RAW_TOPIC
+              value: "remote-raw-data"
+            - name: NACOS_SERVER_ADDR
+              value: "nacos.data-pipeline.svc.cluster.local:8848"
+            - name: NACOS_NAMESPACE
+              value: "public"
+            - name: NACOS_SERVICE_NAME
+              value: "tcp-ingress"
+            - name: NACOS_PORT
+              value: "8081"
+            - name: NACOS_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Dproject.name=tcp-ingress"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tcp-ingress
+  namespace: data-pipeline
+spec:
+  type: NodePort
+  selector:
+    app: tcp-ingress
+  ports:
+    - name: http-management
+      port: 8081
+      targetPort: http-management
+      nodePort: 30081
+    - name: tcp-ingress
+      port: 9000
+      targetPort: tcp-ingress
+      nodePort: 30900

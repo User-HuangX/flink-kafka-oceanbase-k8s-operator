@@ -1,9 +1,12 @@
 package top.hxdbk.operator.processing.job;
 
+import org.apache.flink.api.common.restartstrategy.RestartStrategies;
+import org.apache.flink.api.common.time.Time;
 import org.apache.flink.configuration.Configuration;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.jspecify.annotations.NonNull;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -68,6 +71,8 @@ public class FlinkKafkaOceanBaseJobLauncher implements CommandLineRunner {
         Configuration flinkConfig = new Configuration();
         flinkConfig.setString("classloader.resolve-order", "child-first");
         StreamExecutionEnvironment environment = StreamExecutionEnvironment.getExecutionEnvironment(flinkConfig);
+        environment.setRestartStrategy(RestartStrategies.fixedDelayRestart(
+                Integer.MAX_VALUE, Time.of(5, TimeUnit.SECONDS)));
         // 设置全局并行度（每个算子的默认并发数）
         environment.setParallelism(properties.parallelism());
 
